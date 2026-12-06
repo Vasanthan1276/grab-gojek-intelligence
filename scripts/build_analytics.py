@@ -476,6 +476,15 @@ def build(
         if pricing:
             pricing_groups[pricing].append(float(row["amount"]))
 
+    email_foods = [row for row in foods if any(ref.get("kind") == "email_receipt"
+                  for ref in row.get("source_references", []))]
+    food_coverage = {}
+    if len(email_foods) >= MIN_PUBLIC_SAMPLE:
+        dates = [r["date"] for r in email_foods]
+        food_coverage = {"email_orders": {"count": len(email_foods),
+            "total_spend": round(sum(r["amount"] for r in email_foods), 2),
+            "start": min(dates), "end": max(dates)}}
+
     analytics = {
         "history_basis": "private_source_records",
         "generated_on": date.today().isoformat(),
@@ -492,6 +501,7 @@ def build(
         "core_routes": core_routes,
         "routes": routes,
         "food": {
+            **food_coverage,
             "top_restaurants": top_restaurants,
             "order_count": len(foods),
             "total_spend_sgd": round(sum(float(row["amount"]) for row in foods), 2),
