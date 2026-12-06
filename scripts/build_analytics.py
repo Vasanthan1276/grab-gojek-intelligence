@@ -8,7 +8,7 @@ from typing import Any, Iterable
 import numpy as np
 from normalization import SAFE_LOCATIONS
 from journey import journey, pricing_type, valid_amount
-from publication import public_analytics
+from publication import MIN_PUBLIC_SAMPLE, public_analytics
 
 TIMING_MINIMUM_RELIABLE_SAMPLE = 5
 CORE_ROUTE_KEYS = [
@@ -216,7 +216,8 @@ def _build_route(rows: list[dict[str, Any]], origin: str, destination: str) -> d
     dates = sorted(str(row["date"]) for row in rows if row.get("date"))
     return {
         "date_range": {"start": dates[0], "end": dates[-1]} if dates else None,
-        "fare_basis": "statement_total_components_unavailable",
+        "fare_basis": ("paid_total_components_unanalysed" if any(r.get("fare_basis") == "receipt_total" for r in rows)
+                       else "statement_total_components_unavailable"),
         "key": f"{origin}__{destination}",
         "origin": origin,
         "destination": destination,
@@ -306,7 +307,8 @@ def apply_distance_metrics(analytics: dict[str, Any], distance_data: dict[str, A
         for route in analytics.get("core_routes", [])
     ]
     analytics["distance_analysis"] = {
-        "generated_on": date.today().isoformat(),
+        "generated_on": distance_data.get("generated_on"),
+        "fare_metrics_rebuilt_on": date.today().isoformat(),
         "routes_with_distance": enriched,
         "routes_without_distance": len(analytics.get("routes", [])) - enriched,
         "distance_source": "OneMap",
@@ -345,6 +347,17 @@ def build(
             "sgd_total": round(sum(float(row["amount"]) for row in rows if row.get("currency") == "SGD"), 2),
             "myr_total": round(sum(float(row["amount"]) for row in rows if row.get("currency") == "MYR"), 2),
         }
+
+    receipt_coverage = {}
+    for provider in ("Grab", "Gojek"):
+        backed = [r for r in rides if r["provider"] == provider and
+                  any(ref.get("kind") == "email_receipt" for ref in r.get("source_references", []))]
+        if len(backed) >= MIN_PUBLIC_SAMPLE:
+            dates = [r["date"] for r in backed]
+            receipt_coverage[provider] = {
+                "count": len(backed), "total_spend": round(sum(r["amount"] for r in backed), 2),
+                "start": min(dates), "end": max(dates),
+            }
 
     grab_sgd = [row for row in sgd if row.get("provider") == "Grab"]
     gojek_sgd = [row for row in sgd if row.get("provider") == "Gojek"]
@@ -472,6 +485,7 @@ def build(
             "email addresses, booking codes and transaction-level timelines are not included in the website."
         ),
         "source_summary": source_summary,
+        "ride_receipt_coverage": receipt_coverage,
         "summary": summary,
         "providers": providers,
         "monthly": monthly,
