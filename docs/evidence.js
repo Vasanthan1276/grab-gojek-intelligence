@@ -69,7 +69,7 @@
   }
   function historyNote(data) {
     const source = data?.history_basis === 'private_source_records' ?
-      'Rebuilt from available source statements and the preserved private baseline. Comparable-group dates are shown where supported. Fare components and ordered stops remain unverified; disputed endpoints are excluded from route benchmarks.' :
+      'Rebuilt from available source statements' + (Object.keys(data.ride_receipt_coverage || {}).length ? ', ride receipts' : '') + ' and the preserved private baseline. Comparable-group dates are shown where supported. Fare components and ordered stops remain unverified; disputed endpoints are excluded from route benchmarks.' :
       'Legacy aggregate only. Comparable-trip dates and receipt-level provenance are unavailable; a private-source rebuild is needed.';
     const review = data?.history_reconciliation?.status;
     if (review === 'reviewed_legacy_difference') return source +

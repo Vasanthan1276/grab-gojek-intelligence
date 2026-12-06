@@ -5,7 +5,7 @@ from normalization import SAFE_LOCATIONS
 from publication import MIN_PUBLIC_SAMPLE
 
 FORBIDDEN = {'datetime','booking_code','phone','email','raw_service','fare_components',
-             'transactions','latitude','longitude','coordinates','lat','lng','raw_text','receipt'}
+             'transactions','latitude','longitude','coordinates','lat','lng','raw_text','receipt','sha256','source_references','message_id','thread_id','booking_id'}
 # 'transactions' is permitted only as a numeric source/provider summary count.
 def validate(data):
     def visit(value):
@@ -50,7 +50,7 @@ def main():
         if route['origin'] not in SAFE_LOCATIONS or route['destination'] not in SAFE_LOCATIONS:
             raise ValueError('Unapproved distance location')
     for path in Path('docs').rglob('*'):
-        if path.suffix.lower() in {'.pdf','.csv','.zip','.bak'} or path.name in {'transactions.json','private_aliases.json'}:
+        if path.suffix.lower() in {'.pdf','.csv','.zip','.bak','.eml','.mbox'} or path.name in {'transactions.json','private_aliases.json'}:
             raise ValueError('Private or unreviewed file in site output')
     print('Public artifact checks passed; no raw records or small fare groups.')
 

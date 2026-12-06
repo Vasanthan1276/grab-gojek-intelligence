@@ -18,6 +18,7 @@ from build_analytics import (
     find_unpublished_route_candidates,
     is_publishable_location,
 )
+from import_ride_receipt import import_receipt
 from import_gojek_pdf import import_gojek_pdf
 from import_grab_pdf import import_grab_pdf
 from normalization import load_aliases, normalize_location
@@ -503,10 +504,11 @@ def main() -> None:
         (root / "gojek").glob("*.pdf")
     )
 
-    if not grab_pdfs and not gojek_pdfs:
+    receipt_files = sorted(path for path in (root / "receipts").glob("*")
+                           if path.is_file() and path.suffix.lower() in {".json", ".eml"})
+    if not grab_pdfs and not gojek_pdfs and not receipt_files:
         raise RuntimeError(
-            "No PDFs found. Put fresh Grab reports in local_data/grab/ "
-            "and/or Gojek reports in local_data/gojek/."
+            "No input found. Add statements under grab/ or gojek/, or ride email under receipts/."
         )
 
     alias_path = Path(
@@ -618,6 +620,19 @@ def main() -> None:
             f"Imported {len(rows):4d} rows from a local Grab report"
         )
 
+    food_receipts = 0
+    for index, path in enumerate(receipt_files, 1):
+        try:
+            row = import_receipt(path, aliases)
+        except ValueError:
+            raise ValueError(f"Receipt {index} of {len(receipt_files)} needs private review.") from None
+        if row is None:
+            food_receipts += 1
+        else:
+            imported.append(normalize_record(row, aliases))
+    if receipt_files:
+        print(f"Read {len(receipt_files)} receipts, including {food_receipts} excluded food orders")
+
     transactions, duplicate_count, added_count = merge_records(existing_master, imported)
 
     historical_coverage = require_historical_coverage(transactions, current_analytics)
@@ -653,6 +668,8 @@ def main() -> None:
         "trusted_route_keys_after_cleanup": len(trusted_route_keys),
         "trusted_routes_dropped_for_privacy": trusted_routes_dropped,
         "rows_read_from_reports": len(imported),
+        "email_receipts_read": len(receipt_files),
+        "food_receipts_excluded": food_receipts,
         "duplicates_skipped": duplicate_count,
         "new_transactions_added": added_count,
         "master_after": len(transactions),

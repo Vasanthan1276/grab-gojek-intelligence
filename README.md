@@ -4,11 +4,17 @@ A public static dashboard that compares manually entered app quotes with histori
 
 The review branch preserves the classic interface at `docs/old-dashboard.html`, linked from the new dashboard. Both use the same restricted public data and benchmark rules.
 
+## December ride update
+
+The 6 December 2026 refresh adds 33 completed rides from provider emails, covering 16 November–4 December. Grab contributed 20 rides (S$407.52) and Gojek 13 (S$244.60). The 446-row baseline reconciles by provider for its original date window. The updated history holds 479 transactions, including 436 rides and 43 historical food orders. The email import covers rides only. Eleven route groups now qualify for publication.
+
+**Spending & coverage** shows the ride dates, count and SGD paid for each provider with at least five email-backed rides. These amounts are included in the lifetime totals. Route comparisons still enforce their own service and sample thresholds.
+
 ## Current evidence
 
-The checked-in history was rebuilt on **14 November 2026** from available statements and the preserved private baseline: 446 records, covering Grab from 20 January–12 November 2026 and Gojek from 30 July 2025–12 November 2026. Comparable groups now include dates and sample counts. Fare components and ordered stops remain unverified; endpoint conflicts are withheld from route benchmarks.
+The statement baseline was rebuilt on **14 November 2026** from available statements and the preserved private baseline: 446 records, covering Grab from 20 January–12 November 2026 and Gojek from 30 July 2025–12 November 2026. Comparable groups now include dates and sample counts. Fare components and ordered stops remain unverified; endpoint conflicts are withheld from route benchmarks.
 
-Nine routes meet the minimum group size; eight retain existing rounded driving distances. Small route/provider/service/time groups and fare extremes are withheld. Monthly totals have sample counts; unsupported components remain absent. Raw sources, source hashes, previous masters, the rebuilt database and the detailed reconciliation are archived privately.
+The baseline contained nine eligible routes and eight rounded driving distances. Small route/provider/service/time groups and fare extremes are withheld. Monthly totals have sample counts; unsupported components remain absent. Raw sources, source hashes, previous masters, the rebuilt database and the detailed reconciliation are archived privately.
 
 **Historical reconciliation limitation:** the older published Grab summary does not exactly match the recovered source records. Its differences are consistent with a legacy food/ride classification and duplicate-import problem, but the original August row-level master is unavailable, so this cause remains an inference. The owner approved proceeding with available source records, preserving the previous snapshot and disclosing the difference. No balancing transactions were invented and completeness is not guaranteed. Both layouts display this limitation. This reviewed rebuild does not disable the normal refresh guard. See [the review](REVIEW.md).
 
@@ -24,6 +30,12 @@ Nine routes meet the minimum group size; eight retain existing rounded driving d
 Run `refresh_history.bat`, or `python scripts/refresh_history.py`. The old `process_reports.py` entry point delegates to the same validated pipeline. OCR still needs a local Tesseract installation. Review the private report and public diff before committing. Do not publish private backups, receipt filenames, raw text or coordinates.
 
 Recovered private alias rules may use `equals` for exact, case-insensitive cleaned-text matches. This avoids a recovered place name unintentionally matching a longer unrelated address. Keep any source archive, row-level database and private reconciliation report outside the public repository. Retain original PDFs, source hashes and the earlier master when updating history.
+
+### Refresh from Gmail
+
+Start from the latest private master and alias file. Search Gmail for the two original receipt subjects, including archived messages. Retrieve individual messages even when Gmail groups several bookings into a thread. Search across the prior cutoff and use the pickup date printed on the receipt to identify the ride.
+
+Supply the selected messages under the ignored `local_data/receipts/` directory. The importer accepts a Gmail connector copy as one JSON file per message with `from`, `subject` and decoded `html` fields, or an original HTML email saved as `.eml`. Run `python scripts/refresh_history.py`. The same command accepts a mix of statements and receipts. It checks provider sender and subject, booking reference, pickup time, itinerary, SGD currency and the two final-payment fields. Food receipts are counted as excluded. Conflicting bookings and unfamiliar formats require private review. Check for separate corrections or refunds before publishing a batch. Private inputs and the master stay outside Git.
 
 ## Routes and multi-stop journeys
 

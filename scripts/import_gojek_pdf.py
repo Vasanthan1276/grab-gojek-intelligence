@@ -23,7 +23,9 @@ def parse_row(row, aliases=None):
     if amount < 0:
         raise ValueError('Refund requires separate reconciliation')
     currency = {'SGD':'SGD', 'S$':'SGD', 'MYR':'MYR'}.get(match[1], 'UNKNOWN')
+    booking = re.sub(r"\s+", "", row[1] or "")
     return {
+        **({"booking_code": booking} if re.fullmatch(r"RB-\d+-\d+", booking) else {}),
         'datetime': dt.isoformat(timespec='minutes'), 'date': dt.date().isoformat(),
         'time': dt.strftime('%H:%M'), 'hour': dt.hour, 'weekday': dt.strftime('%A'),
         'provider': 'Gojek', 'category': 'ride', 'service': 'Gojek',
