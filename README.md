@@ -4,11 +4,11 @@ A public static dashboard that compares manually entered app quotes with histori
 
 The review branch preserves the classic interface at `docs/old-dashboard.html`, linked from the new dashboard. Both use the same restricted public data and benchmark rules.
 
-## December ride update
+## December ride and GrabFood update
 
-The 6 December 2026 refresh adds 33 completed rides from provider emails, covering 16 November–4 December. Grab contributed 20 rides (S$407.52) and Gojek 13 (S$244.60). The 446-row baseline reconciles by provider for its original date window. The updated history holds 479 transactions, including 436 rides and 43 historical food orders. The email import covers rides only. Eleven route groups now qualify for publication.
+The 6 December 2026 refresh adds 33 completed rides from provider emails, covering 16 November–4 December. Grab contributed 20 rides (S$407.52) and Gojek 13 (S$244.60). The 446-row baseline reconciles by provider for its original date window. The same refresh also includes six GrabFood orders (S$208.19) dated 14–27 November. The shared history now holds 485 transactions, including 436 rides and 49 food orders. Eleven route groups now qualify for publication.
 
-**Spending & coverage** shows the ride dates, count and SGD paid for each provider with at least five email-backed rides. These amounts are included in the lifetime totals. Route comparisons still enforce their own service and sample thresholds.
+**Spending & coverage** shows the ride dates, count and SGD paid for each provider with at least five email-backed rides. The current dashboard’s GrabFood history and the classic Food tab both read the same analytics file. Both show order counts, paid totals, averages and eligible months. Open the privately generated `grabfood_orders.json` in either layout for individual orders and available item and fee breakdowns. The browser reads this file in memory. These amounts are included in the lifetime totals. Route comparisons still enforce their own service and sample thresholds.
 
 ## Current evidence
 
@@ -35,7 +35,7 @@ Recovered private alias rules may use `equals` for exact, case-insensitive clean
 
 Start from the latest private master and alias file. Search Gmail for the two original receipt subjects, including archived messages. Retrieve individual messages even when Gmail groups several bookings into a thread. Search across the prior cutoff and use the pickup date printed on the receipt to identify the ride.
 
-Supply the selected messages under the ignored `local_data/receipts/` directory. The importer accepts a Gmail connector copy as one JSON file per message with `from`, `subject` and decoded `html` fields, or an original HTML email saved as `.eml`. Run `python scripts/refresh_history.py`. The same command accepts a mix of statements and receipts. It checks provider sender and subject, booking reference, pickup time, itinerary, SGD currency and the two final-payment fields. Food receipts are counted as excluded. Conflicting bookings and unfamiliar formats require private review. Check for separate corrections or refunds before publishing a batch. Private inputs and the master stay outside Git.
+Supply the selected messages under the ignored `local_data/receipts/` directory. The importer accepts a Gmail connector copy as one JSON file per message with `from`, `subject` and decoded `html` fields, or an original HTML email saved as `.eml`. Run `python scripts/refresh_history.py`. The same command accepts a mix of statements and receipts. It checks provider sender and subject, booking reference, pickup time, itinerary, SGD currency and the two final-payment fields. For GrabFood it checks the two printed totals and reconciles item charges, fees, deposits and discounts to the paid total. A previously omitted food receipt inside the published period requires an intact, reconciled prior master. The private refresh report records those additions. Conflicting bookings and unfamiliar formats require private review. Check for separate corrections or refunds before publishing a batch. Private inputs and the master stay outside Git.
 
 ## Routes and multi-stop journeys
 

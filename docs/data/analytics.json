@@ -1,11 +1,11 @@
 {
   "history_basis": "private_source_records",
   "generated_on": "2026-12-06",
-  "history_refreshed_at": "2026-12-06T01:08:26.088725+00:00",
+  "history_refreshed_at": "2026-12-06T01:33:46.738140+00:00",
   "privacy_note": "Aggregated data only; approved place aliases, no raw receipts, exact addresses or trip timelines. Small groups withheld.",
   "source_summary": {
     "Grab": {
-      "transactions": 257,
+      "transactions": 263,
       "period": "2026-01-20 to 2026-12-04"
     },
     "Gojek": {
@@ -28,20 +28,20 @@
     }
   },
   "summary": {
-    "total_transactions": 479,
+    "total_transactions": 485,
     "ride_transactions": 436,
-    "food_orders": 43,
-    "total_spend_sgd": 11664.98,
+    "food_orders": 49,
+    "total_spend_sgd": 11873.17,
     "ride_spend_sgd": 10336.69,
-    "food_spend_sgd": 1328.29,
-    "grab_spend_sgd": 6514.88,
+    "food_spend_sgd": 1536.48,
+    "grab_spend_sgd": 6723.07,
     "gojek_spend_sgd": 5150.1,
-    "average_food_order": 30.89
+    "average_food_order": 31.36
   },
   "providers": {
     "Grab": {
-      "transactions": 256,
-      "spend_sgd": 6514.88,
+      "transactions": 262,
+      "spend_sgd": 6723.07,
       "rides": 213,
       "ride_spend_sgd": 5186.59,
       "average_ride": 24.35
@@ -224,15 +224,16 @@
     },
     {
       "month": "2026-11",
-      "count": 33,
+      "count": 39,
       "component_counts": {
         "Grab rides": 19,
         "Gojek rides": 13,
-        "GrabFood": 1
+        "GrabFood": 7
       },
       "Grab rides": 431.4,
       "Gojek rides": 268.0,
-      "total": 738.2
+      "GrabFood": 246.99,
+      "total": 946.39
     },
     {
       "month": "2026-12",
@@ -4943,6 +4944,12 @@
     }
   ],
   "food": {
+    "email_orders": {
+      "count": 6,
+      "total_spend": 208.19,
+      "start": "2026-11-14",
+      "end": "2026-11-27"
+    },
     "top_restaurants": [
       {
         "restaurant": "YEW TEE POINT",
@@ -4951,8 +4958,8 @@
         "average_order": 24.36
       }
     ],
-    "order_count": 43,
-    "total_spend_sgd": 1328.29
+    "order_count": 49,
+    "total_spend_sgd": 1536.48
   },
   "analysis_config": {
     "timing_minimum_reliable_sample": 5,

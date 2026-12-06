@@ -1,0 +1,15 @@
+.food-history {overflow-wrap:anywhere}
+.food-history h3 {margin:1.4rem 0 .45rem}
+.food-history p {margin:.55rem 0;line-height:1.5}
+.food-statistics {display:flex;flex-wrap:wrap;gap:.85rem 2.5rem;margin:.75rem 0}
+.food-statistics strong,.food-statistics span,.food-history li small {display:block}
+.food-statistics strong {font-size:1.35rem;font-variant-numeric:tabular-nums}
+.food-statistics span,.food-history small {font-size:.85rem}
+.food-history table {margin:.5rem 0;border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+.food-history th,.food-history td {padding:.55rem .2rem;text-align:right;border-bottom:1px solid #92a49b55}
+.food-history th:first-child,.food-history td:first-child {text-align:left}
+.food-history input[type=file] {display:block;max-width:100%;margin:.4rem 0 0;padding:.4rem 0}
+.food-history button {width:auto;margin:.5rem 0;padding:.5rem .8rem}
+.food-history details {padding:.5rem 0;border-top:1px solid #92a49b55}
+.food-history summary {cursor:pointer;line-height:1.5}
+.food-history li {margin-bottom:.4rem}

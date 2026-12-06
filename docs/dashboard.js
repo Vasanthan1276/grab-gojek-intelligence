@@ -60,8 +60,7 @@ function renderHistory() {
   const months=data.monthly || [], max=Math.max(1,...months.map(m=>m.total));
   $('monthly').innerHTML=months.map(m=>`<div class="month-row"><span>${esc(m.month)}</span><div class="month-bar" aria-hidden="true"><i style="width:${Math.min(100,100*m.total/max)}%"></i></div><span class="amount">${money(m.total)}</span></div>`).join('') || '<p>Monthly detail is withheld because the old aggregates do not record sample counts. A reviewed private-history rebuild can restore supported months.</p>';
   $('sources').innerHTML=Object.entries(data.source_summary || {}).map(([p,s])=>`<p><strong>${esc(p)}</strong><br>${esc(s.period || 'Date range unavailable')}<br>${esc(s.transactions)} transactions; dates include food where present.</p>`).join('')+`<p>${esc(E.historyNote(data))}</p>`;
-  const food=data.food || {};
-  $('food').innerHTML=`<p>${food.order_count || 0} recorded orders · ${money(food.total_spend_sgd)}.</p>`+(food.top_restaurants?.length ? food.top_restaurants.map(r=>`<p>${esc(r.restaurant)} · ${r.count} orders · ${money(r.average_order)} average</p>`).join(''):'<p>Restaurant detail withheld where the sample or public-label checks are not met.</p>');
+  GrabFoodHistory.render($('foodHistory'), data);
 }
 async function init() {
   try {

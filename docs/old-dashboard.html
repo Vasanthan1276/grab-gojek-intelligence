@@ -51,6 +51,7 @@
       overflow: hidden !important;
     }
   </style>
+  <link rel="stylesheet" href="food.css">
 </head>
 <body>
   <header class="hero">
@@ -173,17 +174,7 @@
     </section>
 
     <section id="food" class="panel">
-      <div class="grid two">
-        <article class="card">
-          <h2>Food overview</h2>
-          <div id="foodSummary"></div>
-        </article>
-
-        <article class="card">
-          <h2>Most ordered</h2>
-          <div id="topFood"></div>
-        </article>
-      </div>
+      <article class="card"><h2>GrabFood history</h2><div id="foodHistory" class="food-history"></div></article>
     </section>
 
     <section id="agent" class="panel">
@@ -218,6 +209,7 @@
   </footer>
 
   <script src="evidence.js"></script>
-  <script src="app.js?v=15"></script>
+  <script src="food.js"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

@@ -119,9 +119,10 @@ async function init() {
   renderMonthly();
   renderCoreRoutes();
   fillRoutes();
-  renderFood();
+  GrabFoodHistory.render(document.getElementById("foodHistory"), DATA);
 
   wireTabs();
+  if (location.hash === "#food") document.querySelector('.tab[data-tab="food"]')?.click();
   wireFareChecker();
   wireAgent();
 }
@@ -194,23 +195,12 @@ function renderMonthly() {
     ? DATA.monthly
     : [];
 
-  if (!monthly.length || monthly.some(m => ["Grab rides", "Gojek rides", "GrabFood"].some(k => m[k] == null))) {
-    container.innerHTML = `
-      <div class="monthly-empty">
-        Monthly component detail is withheld or unavailable. Missing values are not zero.
-      </div>
-    `;
-
+  if (!monthly.length) {
+    container.textContent = 'Monthly data unavailable.';
     return;
   }
 
-  const totals = monthly.map(
-    (m) =>
-      Number(m["Grab rides"] || 0) +
-      Number(m["Gojek rides"] || 0) +
-      Number(m.GrabFood || 0)
-  );
-
+  const totals = monthly.map(m => Number(m.total));
   const maximum = Math.max(...totals, 1);
 
   container.innerHTML = `
@@ -231,6 +221,7 @@ function renderMonthly() {
           <span class="legend-dot legend-food"></span>
           GrabFood
         </div>
+        <div class="legend-item">Grey · total only where a component is withheld</div>
       </div>
 
       <div class="monthly-bars">
@@ -241,10 +232,8 @@ function renderMonthly() {
             const gojek = Number(m["Gojek rides"] || 0);
             const food = Number(m.GrabFood || 0);
 
-            const total =
-              grab +
-              gojek +
-              food;
+            const total = Number(m.total);
+            const complete = ["Grab rides", "Gojek rides", "GrabFood"].every(k => m[k] != null);
 
             const height =
               total
@@ -262,9 +251,9 @@ function renderMonthly() {
             const tip =
               `${formatMonth(m.month)}` +
               ` | Total: ${money(total)}` +
-              ` | Grab: ${money(grab)}` +
-              ` | Gojek: ${money(gojek)}` +
-              ` | GrabFood: ${money(food)}`;
+              ` | Grab: ${money(m["Grab rides"])}` +
+              ` | Gojek: ${money(m["Gojek rides"])}` +
+              ` | GrabFood: ${money(m.GrabFood)}`;
 
             return `
               <div class="month-column">
@@ -277,12 +266,12 @@ function renderMonthly() {
 
                   <div
                     class="month-stack"
-                    style="height:${height}%;"
+                    style="height:${height}%;background:#81958b;"
                     title="${escapeHTML(tip)}"
                   >
 
                     ${
-                      gojek
+                      complete && gojek
                         ? `
                           <div
                             class="month-segment segment-gojek"
@@ -293,7 +282,7 @@ function renderMonthly() {
                     }
 
                     ${
-                      grab
+                      complete && grab
                         ? `
                           <div
                             class="month-segment segment-grab"
@@ -304,7 +293,7 @@ function renderMonthly() {
                     }
 
                     ${
-                      food
+                      complete && food
                         ? `
                           <div
                             class="month-segment segment-food"
@@ -2927,112 +2916,6 @@ function wireFareChecker() {
 /* =========================================================
    FOOD
 ========================================================= */
-function renderFood() {
-  const food =
-    DATA.food;
-
-  const summary =
-    document.querySelector(
-      "#foodSummary"
-    );
-
-  const topFood =
-    document.querySelector(
-      "#topFood"
-    );
-
-  if (summary) {
-
-    summary.innerHTML = `
-
-      <div class="metric">
-
-        <div class="label">
-          Orders
-        </div>
-
-        <div class="value">
-          ${food.order_count}
-        </div>
-
-      </div>
-
-      <div
-        class="metric"
-        style="margin-top:20px;"
-      >
-
-        <div class="label">
-          Total spend
-        </div>
-
-        <div class="value">
-          ${money(
-            food.total_spend_sgd
-          )}
-        </div>
-
-      </div>
-    `;
-  }
-
-  if (topFood) {
-
-    topFood.innerHTML =
-      (
-        food
-          .top_restaurants
-        ||
-        []
-      )
-        .slice(
-          0,
-          8
-        )
-        .map(
-          (
-            restaurant,
-            index
-          ) => `
-
-            <div class="food-row">
-
-              <div>
-
-                <strong>
-                  ${index + 1}.
-                  ${label(
-                    restaurant
-                      .restaurant
-                  )}
-                </strong>
-
-                <div class="muted">
-                  ${restaurant.count}
-                  orders
-                  · avg
-                  ${money(
-                    restaurant
-                      .average_order
-                  )}
-                </div>
-
-              </div>
-
-              <strong>
-                ${money(
-                  restaurant
-                    .total_spend
-                )}
-              </strong>
-
-            </div>
-          `
-        )
-        .join("");
-  }
-}
-
 /* =========================================================
    ASK MY DATA
 ========================================================= */
@@ -3085,16 +2968,12 @@ function answer(question) {
         .top_restaurants
         ?.[0];
 
-    if (!top) {
-      return (
-        "No publishable restaurant detail " +
-        "is currently available."
-      );
+    if (q.includes("spend") || q.includes("spent") || !top) {
+      return `Recorded GrabFood spend is ${money(DATA.food.total_spend_sgd)} across ${DATA.food.order_count} orders. Open the Food tab for monthly figures and private order details.`;
     }
 
     return `
-      Your most frequently ordered
-      restaurant is
+      Your most frequent published food order location is
 
       <strong>
         ${label(
