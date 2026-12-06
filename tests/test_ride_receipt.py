@@ -8,7 +8,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from build_analytics import build
 from import_ride_receipt import import_receipt, parse_ride
-from refresh_history import merge_records, normalize_record
+from refresh_history import merge_records, normalize_record, reconcile_food_backfill, private_food_orders
 
 GRAB = "no-reply@grab.com"
 GOJEK = "no-reply@invoicing.gojek.com"
@@ -69,8 +69,7 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual((row["amount"], row["origin"], row["destination"]), (15.3, "OFFICE", "HOME"))
         self.assertEqual(row["datetime"], "2026-01-05T17:01")
 
-    def test_food_is_excluded_and_unknown_formats_fail(self):
-        self.assertIsNone(parse_ride(GRAB, GRAB_SUBJECT, html("GrabFood\nHope you enjoyed your food!"), []))
+    def test_unknown_formats_fail(self):
         for sender, subject, body in [
             ("example@example.com", GRAB_SUBJECT, GRAB_BODY),
             (GRAB, GRAB_SUBJECT, GRAB_BODY.replace("S$12.30", "US$12.30")),
@@ -79,6 +78,39 @@ class ReceiptTests(unittest.TestCase):
         ]:
             with self.subTest(sender=sender), self.assertRaises(ValueError):
                 parse_ride(sender, subject, html(body), [])
+
+    def test_grabfood_breakdown_and_private_export(self):
+        lines = ["Hope you enjoyed your food!", "TOTAL", "S$ 13.50", "Pickup time:",
+                 "05 Jan 26 13:00 +0800", "Vehicle type:", "GrabFood", "Booking code", "A-FOOD1",
+                 "Order from:", "Test Kitchen", "Delivery location:", "Home", "Amount:", "2x",
+                 "Noodles", "S$ 12.00", "No chilli", "Platform fee", "S$ 0.50", "Subtotal",
+                 "S$ 12.00", "Delivery fee", "S$ 3.00", "Discount", "- S$ 2.00", "TOTAL (INCL. TAX)", "S$ 13.50"]
+        def parse(parts):
+            return normalize_record(parse_ride(GRAB, GRAB_SUBJECT, html("\n".join(parts)), []), [])
+        food = parse(lines)
+        self.assertEqual((food["category"], food["datetime"], food["amount"]), ("food","2026-01-05T13:00",13.5))
+        private = private_food_orders([food])["orders"][0]
+        self.assertEqual(private["merchant"], "Test Kitchen")
+        self.assertEqual(private["items"], [{"quantity":2,"name":"Noodles","line_total":12.0,"choices":["No chilli"]}])
+        self.assertNotIn("booking_code", private)
+        with self.assertRaises(ValueError):
+            parse(lines[:-1] + ["S$ 24.00"])
+        with self.assertRaises(ValueError):
+            parse(["S$ 13.00" if x == "S$ 12.00" else x for x in lines])
+
+        food["source_references"] = [{"kind": "email_receipt"}]
+        ride = normalize_record(parse_ride(GRAB, GRAB_SUBJECT, html(GRAB_BODY), []), [])
+        existing = [ride]
+        current = {"source_summary":{"Grab":{"period":"2026-01-01 to 2026-01-31","transactions":1}},
+                   "providers":{"Grab":{"spend_sgd":12.30}}}
+        merged, _, _ = merge_records(existing, [food])
+        checks, backfill = reconcile_food_backfill(existing, merged, [food], current)
+        self.assertTrue(checks[0]["matches"])
+        self.assertEqual(backfill, [food])
+        with self.assertRaises(ValueError):
+            reconcile_food_backfill([], [food], [food], current)
+        self.assertEqual(merge_records(merged, [food])[2], 0)
+        self.assertNotIn("email_orders",build([food])["food"])
 
     def test_intermediate_stops_are_quarantined(self):
         row = parse_ride(GRAB, GRAB_SUBJECT, html(GRAB_BODY.replace("OFFICE\n7:20AM", "JEM\n7:10AM\nOFFICE\n7:20AM")), [])
