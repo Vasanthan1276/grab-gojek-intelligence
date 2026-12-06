@@ -432,7 +432,9 @@ def merge_records(existing, imported):
                         references.append(dict(reference))
                 if references:
                     updated["source_references"] = references
-                for field in ("booking_code", "source_datetime"):
+                if old.get("food_details") and row.get("food_details") and old["food_details"] != row["food_details"]:
+                    raise ValueError("Duplicate food receipts disagree on the order breakdown.")
+                for field in ("booking_code", "source_datetime", "food_details"):
                     if not updated.get(field) and row.get(field):
                         updated[field] = row[field]
                 merged[identities[identity]] = updated
@@ -474,6 +476,39 @@ def require_historical_coverage(transactions, current_data):
     if any(not row['matches'] for row in report):
         raise ValueError('Historical source-window counts or totals do not reconcile. Existing files were not replaced; recover the missing history first.')
     return report
+
+
+def reconcile_food_backfill(existing, merged, imported, current):
+    # A verified late food order can fall inside an already published ride window.
+    # Allow only identifiable, new receipt rows on top of a fully reconciled master.
+    by_id = {r["id"] for r in existing}
+    new_food_ids = {r["id"] for r in imported if r["id"] not in by_id and
+                    r.get("category") == "food" and r.get("booking_code") and r.get("food_details")
+                    and any(ref.get("kind") == "email_receipt" for ref in r.get("source_references", []))}
+    backfill = []
+    for r in merged:
+        period = current.get("source_summary", {}).get(r["provider"], {}).get("period", "").split(" to ")
+        if r["id"] in new_food_ids and len(period) == 2 and period[0] <= r["date"] <= period[1]:
+            backfill.append(r)
+    if backfill:
+        require_historical_coverage(existing, current)
+    excluded = {r["id"] for r in backfill}
+    coverage = require_historical_coverage([r for r in merged if r["id"] not in excluded], current)
+    return coverage, backfill
+
+
+def private_food_orders(rows):
+    orders = []
+    for r in reversed(rows):
+        if r.get("category") != "food" or r.get("currency") != "SGD":
+            continue
+        order = {"date": r["date"], "time": r["time"], "paid": r["amount"]}
+        if r.get("food_details"):
+            order.update(r["food_details"])
+        elif is_publishable_location(r.get("origin")):
+            order["venue"] = r["origin"]
+        orders.append(order)
+    return {"format": "grabfood-orders-v1", "currency": "SGD", "orders": orders}
 
 
 def main() -> None:
@@ -626,16 +661,14 @@ def main() -> None:
             row = import_receipt(path, aliases)
         except ValueError:
             raise ValueError(f"Receipt {index} of {len(receipt_files)} needs private review.") from None
-        if row is None:
-            food_receipts += 1
-        else:
-            imported.append(normalize_record(row, aliases))
+        food_receipts += int(row["category"] == "food")
+        imported.append(normalize_record(row, aliases))
     if receipt_files:
-        print(f"Read {len(receipt_files)} receipts, including {food_receipts} excluded food orders")
+        print(f"Read {len(receipt_files)} receipts, including {food_receipts} food orders")
 
     transactions, duplicate_count, added_count = merge_records(existing_master, imported)
 
-    historical_coverage = require_historical_coverage(transactions, current_analytics)
+    historical_coverage, food_backfill = reconcile_food_backfill(existing_master, transactions, imported, current_analytics)
 
     distance_data = load_json(
         Path(args.distances),
@@ -669,7 +702,8 @@ def main() -> None:
         "trusted_routes_dropped_for_privacy": trusted_routes_dropped,
         "rows_read_from_reports": len(imported),
         "email_receipts_read": len(receipt_files),
-        "food_receipts_excluded": food_receipts,
+        "food_receipts_read": food_receipts,
+        "food_backfill_in_previous_window": [r["id"] for r in food_backfill],
         "duplicates_skipped": duplicate_count,
         "new_transactions_added": added_count,
         "master_after": len(transactions),
@@ -725,6 +759,8 @@ def main() -> None:
         Path(args.report),
         report,
     )
+
+    atomic_write_json(master_path.parent / "grabfood_orders.json", private_food_orders(transactions))
 
     atomic_write_json(
         analytics_path,
