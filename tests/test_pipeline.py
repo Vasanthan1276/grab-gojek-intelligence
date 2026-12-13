@@ -151,4 +151,57 @@ class PipelineTests(unittest.TestCase):
     def test_publication_idempotent(self):
         data=build(rows(6));self.assertEqual(public_analytics(data),data)
 
-if __name__ == '__main__':unittest.main()
+class CommuteTests(unittest.TestCase):
+    def test_separate_sites_and_directions(self):
+        aliases = [{"alias": "OFFICE_2", "equals": ["Example satellite site"]}]
+        self.assertEqual(normalize_location("Example satellite site", aliases), "OFFICE_2")
+        self.assertEqual(normalize_location("OFFICE_2"), "OFFICE_2")
+        outbound = rows(5, receipt_distance_km=10.18)
+        alternate = rows(5, destination="OFFICE_2", receipt_distance_km=4.48)
+        inbound = rows(5, origin="OFFICE", destination="HOME", receipt_distance_km=13.06)
+        data = build(outbound + alternate + inbound)
+        validate(data)
+        self.assertEqual({r["key"]: r["distance"]["distance_km"] for r in data["routes"]},
+                         {"HOME__OFFICE": 10, "HOME__OFFICE_2": 4.5, "OFFICE__HOME": 13})
+        self.assertNotIn("receipt_distance_km", json.dumps(data))
+        apply_distance_metrics(data, {"routes": {"HOME__OFFICE": {"distance_km": 4}}})
+        home = next(r for r in data["routes"] if r["key"] == "HOME__OFFICE")
+        self.assertEqual(home["cost_per_km"]["overall"]["median"], 1.2)
+        self.assertEqual(home["distance"]["sample_count"], 5)
+        home["distance"]["sample_count"] = 4
+        with self.assertRaises(ValueError):
+            validate(data)
+
+    def test_estimates_and_bad_distances_do_not_qualify(self):
+        clean = rows(4, receipt_distance_km=10)
+        edited = rows(1, booked_destination="OFFICE_2", receipt_distance_km=5,
+                      estimated_distance_km=10)
+        mixed = clean + edited + [dict(rows(1)[0], receipt_distance_km=d)
+                                  for d in (float("nan"), -1, 0, None)]
+        self.assertNotIn("distance", build(mixed)["routes"][0])
+        result = build(mixed, distance_data={"routes": {"HOME__OFFICE": {"distance_km": 11}}})
+        self.assertEqual(result["routes"][0]["distance"]["distance_km"], 11)
+        self.assertNotIn("distance", build(rows(5, stops=["HOME","V_PLACE","OFFICE"],
+                                                   receipt_distance_km=20))["routes"][0])
+
+    def test_reviewed_booking_keeps_fare_and_survives_reimport(self):
+        from refresh_history import apply_route_corrections
+        row = rows(1, destination="OFFICE_2", receipt_distance_km=5, booking_code="demo")[0]
+        edited = dict(row, booked_destination="OFFICE_2", destination="OFFICE", estimated_distance_km=10)
+        unrelated = dict(row, booking_code="other")
+        first = dict(row)
+        apply_route_corrections([first, unrelated], [edited])
+        self.assertEqual(unrelated["destination"], "OFFICE_2")
+        self.assertEqual((first["destination"], first["booked_destination"], first["amount"],
+                          first["estimated_cost_per_km_sgd"]), ("OFFICE", "OFFICE_2", 10, 1))
+        duplicate = dict(row)
+        apply_route_corrections([first, duplicate], [edited])
+        self.assertEqual(merge_records([first], [duplicate])[1:], (1, 0))
+        for change in [{"amount": 99}, {"receipt_distance_km": 3}, {"origin": "JEM"},
+                       {"stops": ["HOME", "JEM", "OFFICE_2"]}]:
+            with self.assertRaises(ValueError):
+                apply_route_corrections([dict(row, **change)], [edited])
+
+
+if __name__ == "__main__":
+    unittest.main()
