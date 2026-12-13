@@ -1721,6 +1721,13 @@ function showRoute(key) {
     </div>
 
 
+    ${route.distance?.status === "receipt_median" ? `
+      <div class="recommendation-neutral">
+        Distance uses the median of ${escapeHTML(route.distance.sample_count)} receipts in this direction,
+        rounded to 0.5 km. Corrected bookings contribute fares only.
+        Older records may still group both work sites.
+      </div>` : ""}
+
     <div class="route-kpis enhanced-route-kpis">
 
       <div class="mini">
@@ -1737,7 +1744,7 @@ function showRoute(key) {
 
       <div class="mini">
         <span>
-          Driving distance
+          Estimated distance
         </span>
 
         <strong>
