@@ -43,6 +43,7 @@ Discount
 -S$2.70
 Total payment
 S$15.30
+Distance 9.4 km
 Picked up on 5 January 2026 at 17:01 from
 OFFICE
 Test street
@@ -62,11 +63,13 @@ class ReceiptTests(unittest.TestCase):
         row = parse_ride(GRAB, GRAB_SUBJECT, html(GRAB_BODY), [])
         self.assertEqual((row["datetime"], row["amount"], row["pricing_type"]),
                          ("2026-01-05T07:00", 12.3, "Fixed"))
+        self.assertEqual(row["receipt_distance_km"], 10)
         self.assertEqual(row["route_status"], "stop_coverage_unknown")
 
     def test_gojek_net_fare_and_endpoints(self):
         row = parse_ride(GOJEK, GOJEK_SUBJECT, html(GOJEK_BODY), [])
         self.assertEqual((row["amount"], row["origin"], row["destination"]), (15.3, "OFFICE", "HOME"))
+        self.assertEqual(row["receipt_distance_km"], 9.4)
         self.assertEqual(row["datetime"], "2026-01-05T17:01")
 
     def test_unknown_formats_fail(self):

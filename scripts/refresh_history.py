@@ -390,6 +390,32 @@ def validate_public_analytics(
             )
 
 
+def apply_route_corrections(rows, corrections):
+    """Reapply private, reviewed destination changes only to the exact booking."""
+    edits = {(c["provider"], c["booking_code"]): c for c in corrections}
+    if len(edits) != len(corrections) or any(not code for _, code in edits):
+        raise ValueError("Missing or duplicate booking reference in private route corrections")
+    for row in rows:
+        edit = edits.get((row["provider"], row.get("booking_code")))
+        if not edit:
+            continue
+        booked = row.get("booked_destination", row["destination"])
+        target = edit["destination"]
+        km = edit["estimated_distance_km"]
+        if (row["category"] != "ride" or row["currency"] != "SGD" or row.get("stops")
+                or row.get("route_status") == "needs_review"
+                or any(row.get(k) != edit[k] for k in ("datetime", "origin", "currency", "amount"))
+                or booked != edit["booked_destination"] or row["destination"] not in (booked, target)
+                or target == booked or not is_publishable_location(target)
+                or row.get("receipt_distance_km", edit["receipt_distance_km"]) != edit["receipt_distance_km"]
+                or not valid_amount(km) or float(km) <= 0):
+            raise ValueError("Route correction disagrees with the booking. Review privately.")
+        row.update(booked_destination=booked, destination=target,
+                   receipt_distance_km=edit["receipt_distance_km"],
+                   estimated_distance_km=float(km), distance_basis="reviewed_route_estimate",
+                   estimated_cost_per_km_sgd=round(row["amount"] / float(km), 2))
+
+
 def merge_records(existing, imported):
     """Reject ambiguous timestamp collisions instead of guessing corrected fares/stops."""
     merged = {}
@@ -434,7 +460,10 @@ def merge_records(existing, imported):
                     updated["source_references"] = references
                 if old.get("food_details") and row.get("food_details") and old["food_details"] != row["food_details"]:
                     raise ValueError("Duplicate food receipts disagree on the order breakdown.")
-                for field in ("booking_code", "source_datetime", "food_details"):
+                if (old.get("receipt_distance_km") and row.get("receipt_distance_km")
+                        and old["receipt_distance_km"] != row["receipt_distance_km"]):
+                    raise ValueError("Duplicate receipts disagree on distance. Review privately.")
+                for field in ("booking_code", "source_datetime", "food_details", "receipt_distance_km"):
                     if not updated.get(field) and row.get(field):
                         updated[field] = row[field]
                 merged[identities[identity]] = updated
@@ -666,6 +695,9 @@ def main() -> None:
     if receipt_files:
         print(f"Read {len(receipt_files)} receipts, including {food_receipts} food orders")
 
+    corrections = load_json(master_path.parent / "route_corrections.json", [])
+    apply_route_corrections(existing_master, corrections)
+    apply_route_corrections(imported, corrections)
     transactions, duplicate_count, added_count = merge_records(existing_master, imported)
 
     historical_coverage, food_backfill = reconcile_food_backfill(existing_master, transactions, imported, current_analytics)

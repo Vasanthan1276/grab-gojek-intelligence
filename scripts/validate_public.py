@@ -6,6 +6,8 @@ from publication import MIN_PUBLIC_SAMPLE
 
 FORBIDDEN = {'datetime','booking_code','phone','email','raw_service','fare_components',
              'transactions','latitude','longitude','coordinates','lat','lng','raw_text','receipt','sha256','source_references','message_id','thread_id','booking_id','food_details','merchant','items','choices','adjustments'}
+FORBIDDEN.update({"booked_destination", "receipt_distance_km", "estimated_distance_km",
+                  "estimated_cost_per_km_sgd", "distance_basis"})
 # 'transactions' is permitted only as a numeric source/provider summary count.
 def validate(data):
     def visit(value):
@@ -36,6 +38,10 @@ def validate(data):
     if len({r['key'] for r in routes}) != len(routes):
         raise ValueError('Duplicate route identities')
     for route in routes:
+        distance = route.get("distance", {})
+        if (distance.get("status") == "receipt_median" and
+                not MIN_PUBLIC_SAMPLE <= distance.get("sample_count", 0) <= route["overall"]["count"]):
+            raise ValueError("Invalid receipt distance sample")
         if route['overall']['count'] < MIN_PUBLIC_SAMPLE:
             raise ValueError('Small public route')
     return True
