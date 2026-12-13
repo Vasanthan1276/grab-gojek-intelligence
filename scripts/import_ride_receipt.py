@@ -151,6 +151,7 @@ def parse_ride(sender, subject, html, aliases):
                 or times[-1] != len(trip) - 1):
             raise ValueError("Unrecognised itinerary")
         places = [trip[i - 1] for i in times]
+        distance = re.fullmatch(r"(\d+(?:\.\d+)?) km\s*•.*", trip[0], re.I)
         clock = trip[times[0]].replace(" ", "")
         pickup = datetime.strptime(f"{date} {clock}", "%d %B %Y %I:%M%p")
         provider = "Grab"
@@ -165,6 +166,8 @@ def parse_ride(sender, subject, html, aliases):
         if dropoff < pickup or last != first + 3 or lines[last + 3] != "Help":
             raise ValueError("Unrecognised itinerary")
         places = [lines[first + 1], lines[last + 1]]
+        distance = next((m for s in lines if (m := re.fullmatch(
+            r"Distance (\d+(?:\.\d+)?) km", s, re.I))), None)
         provider, service, pricing = "Gojek", "Gojek", None
     else:
         raise ValueError("Unrecognised ride receipt sender or subject")
@@ -177,6 +180,8 @@ def parse_ride(sender, subject, html, aliases):
         "destination": normalize_location(places[-1], aliases),
         "route_status": "needs_review" if possible_multistop(*places) else "stop_coverage_unknown",
     }
+    if distance and float(distance[1]) > 0:
+        row["receipt_distance_km"] = float(distance[1])
     if len(places) > 2:
         row["stops"] = [normalize_location(place, aliases) for place in places]
         row["route_status"] = "needs_review"  # review intermediate stops before using a route benchmark
