@@ -2,11 +2,17 @@
 
 A public static dashboard that compares manually entered app quotes with historical paid-fare observations. It does not fetch live prices, book rides, connect provider accounts, or run a validated predictive model.
 
-The review branch preserves the classic interface at `docs/old-dashboard.html`, linked from the new dashboard. Both use the same restricted public data and benchmark rules.
+The classic interface is available at `docs/old-dashboard.html`, linked from the new dashboard. Both use the same restricted public data and benchmark rules.
 
-## December ride and GrabFood update
+## 13 December 2026 refresh
 
-The 6 December 2026 refresh adds 33 completed rides from provider emails, covering 16 November–4 December. Grab contributed 20 rides (S$407.52) and Gojek 13 (S$244.60). The 446-row baseline reconciles by provider for its original date window. The same refresh also includes six GrabFood orders (S$208.19) dated 14–27 November. The shared history now holds 485 transactions, including 436 rides and 49 food orders. Eleven route groups now qualify for publication.
+The two dashboards share 497 transactions through 12 December, including 446 rides and 51 food orders. The prior 485 records reconciled by provider. Repeated imports preserve the original paid amounts and booking counts.
+
+Two work sites now have separate aliases. Some older records lack enough information to distinguish them. The private corrections file travels with the private master. It identifies reviewed bookings by reference and checks the original trip details before changing a destination. Keep it and the private aliases with the database when refreshing. Never commit the private files.
+
+## 6 December 2026 refresh
+
+The 6 December 2026 refresh adds 33 completed rides from provider emails, covering 16 November–4 December. Grab contributed 20 rides (S$407.52) and Gojek 13 (S$244.60). The 446-row baseline reconciles by provider for its original date window. The same refresh also includes six GrabFood orders (S$208.19) dated 14–27 November. At that point the history held 485 transactions, including 436 rides and 49 food orders. Eleven route groups qualified for publication.
 
 **Spending & coverage** shows the ride dates, count and SGD paid for each provider with at least five email-backed rides. The current dashboard’s GrabFood history and the classic Food tab both read the same analytics file. Both show order counts, paid totals, averages and eligible months. Open the privately generated `grabfood_orders.json` in either layout for individual orders and available item and fee breakdowns. The browser reads this file in memory. These amounts are included in the lifetime totals. Route comparisons still enforce their own service and sample thresholds.
 
@@ -22,7 +28,7 @@ The baseline contained nine eligible routes and eight rounded driving distances.
 
 1. Keep PDFs under ignored `local_data/grab/` and `local_data/gojek/`. Configure ignored `config/private_aliases.json` with `setup_private_aliases.bat`.
 2. Text-based Grab statements are read directly with PyMuPDF, including wrapped booking references. Their date window, transaction count and currency total must reconcile exactly. Image-only Grab statements use local Tesseract OCR; row-count mismatches stop the import. Gojek tables are read with pdfplumber; malformed rows stop the import rather than silently dropping transactions.
-3. Normalise approved private aliases (`HOME`, `OFFICE`, `V_PLACE`, `COMPASSVALE`). Unknown location text remains private. Unknown currency or service is not guessed.
+3. Normalise approved private aliases (`HOME`, `OFFICE`, `OFFICE_2`, `V_PLACE`, `COMPASSVALE`). Unknown location text remains private. Unknown currency or service is not guessed.
 4. Merge with `local_private/transactions.json`. Exact overlaps retain source references without double counting. Conflicting booking references, changed fields for the same booking, or potential duplicates across ride/food categories stop for private review. Distinct documented bookings remain separate. The legacy minute timestamp identity can still collide. Each provider's old date-window count and SGD total must reconcile before automatic replacement; adding newer rides cannot hide missing older history.
 5. Build directional route and provider/service/hour/weekday distributions, then enforce public-label and minimum-sample rules. SGD analytics exclude unknown and non-SGD currencies. Statement totals are not decomposed into invented fees or discounts.
 6. Apply matching rounded route distances, validate public output and back up the existing master and analytics locally before replacement. All validation precedes writes. Multiple output-file replacements are sequential, not one database transaction.
@@ -60,7 +66,9 @@ Typical means historical median; middle 50% means observed p25–p75, not a futu
 
 ## Distance and S$/km
 
-OneMap geocodes approved aliases and calculates directional driving routes using existing workflow secrets. Public distance is rounded to 0.5 km and is **modelled route distance**, not measured trip distance. Cost/km is a historical fare statistic divided by that distance; it is not a separate prediction.
+For each direction between home and a work site, five or more usable receipt distances support a median rounded to 0.5 km. Corrected bookings contribute their actual paid fares. Their printed distances and replacement estimates are excluded from the distance sample. Route groups keep the two sites separate wherever the source identifies the site. An optional `local_private/route_corrections.json` file preserves reviewed destination changes on repeat imports. Retain this file with the master and private aliases.
+
+Other routes use rounded OneMap driving estimates where available. Each dashboard divides the historical fare statistic by the rounded route estimate for cost per kilometre. The actual distance of any one ride can vary.
 
 Missing, zero, nonfinite or invalid distances yield no cost/km. Verified multi-stop distance requires matching ordered stops; the network distance builder skips multi-stop routes until reviewed full-route distances are available. Never substitute a direct endpoint route. Newly calculated distances carry a calculation date; carried-forward values retain their old date and status. Legacy dates are unknown. Enrichment does not change the history refresh date.
 
