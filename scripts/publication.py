@@ -84,5 +84,5 @@ def public_analytics(data):
     distance = out.setdefault("distance_analysis", {})
     distance["routes_with_distance"] = sum(bool(r.get("distance")) for r in out["routes"])
     distance["routes_without_distance"] = len(keys) - distance["routes_with_distance"]
-    distance["note"] = "Fare divided by a rounded modelled driving distance, not measured trip distance or a fare prediction."
+    distance["note"] = "Cost per km divides the historical fare by a rounded estimate for that direction. Each route identifies its distance source."
     return out
