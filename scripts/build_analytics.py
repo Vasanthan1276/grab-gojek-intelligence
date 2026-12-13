@@ -257,14 +257,35 @@ def _cost_per_km_stats(stats: dict[str, Any] | None, distance_km: float) -> dict
     return output
 
 
+def commute_distance(stops, rows):
+    """Use only the printed distances of uncorrected, same-direction commutes."""
+    if len(stops) != 2 or "HOME" not in stops or not {"OFFICE", "OFFICE_2"}.intersection(stops):
+        return None
+    values = [r.get("receipt_distance_km") for r in rows
+              if not r.get("booked_destination") and not r.get("estimated_distance_km")]
+    values = [float(k) for k in values if valid_amount(k) and float(k) > 0]
+    if len(values) < MIN_PUBLIC_SAMPLE:
+        return None
+    rounded = round(float(np.median(values)) * 2) / 2
+    if rounded <= 0:
+        return None
+    return {"distance_km": rounded, "source": "Receipt median", "sample_count": len(values),
+            "distance_precision_km": 0.5, "calculated_on": date.today().isoformat(),
+            "status": "receipt_median"}
+
+
 def apply_distance_metrics(analytics: dict[str, Any], distance_data: dict[str, Any] | None) -> int:
     distance_data = distance_data or {}
     distance_routes = distance_data.get("routes", {}) or {}
     enriched = 0
     for route in analytics.get("routes", []):
-        route.pop("distance", None)
+        prior = route.pop("distance", None) or {}
         route.pop("cost_per_km", None)
         record = distance_routes.get(route["key"])
+        # OneMap-only enrichment has no private receipts to recompute this sample.
+        if (prior.get("status") == "receipt_median" and prior.get("sample_count", 0) >= MIN_PUBLIC_SAMPLE
+                and route.get("journey_type") != "multi_stop"):
+            record = prior
         if not record:
             continue
         if route.get("journey_type") == "multi_stop" and record.get("stops") != route.get("stops"):
@@ -288,6 +309,8 @@ def apply_distance_metrics(analytics: dict[str, Any], distance_data: dict[str, A
                 distance_data.get("distance_rounding_km", 0.5),
             ),
         }
+        if record.get("status") == "receipt_median":
+            route["distance"]["sample_count"] = record["sample_count"]
         route["cost_per_km"] = {
             "overall": _cost_per_km_stats(route.get("overall"), distance_km),
             "providers": {
@@ -306,12 +329,13 @@ def apply_distance_metrics(analytics: dict[str, Any], distance_data: dict[str, A
         deepcopy(routes_by_key[route["key"]]) if route.get("key") in routes_by_key else route
         for route in analytics.get("core_routes", [])
     ]
+    sources = {r["distance"]["source"] for r in analytics["routes"] if r.get("distance")}
     analytics["distance_analysis"] = {
         "generated_on": distance_data.get("generated_on"),
         "fare_metrics_rebuilt_on": date.today().isoformat(),
         "routes_with_distance": enriched,
         "routes_without_distance": len(analytics.get("routes", [])) - enriched,
-        "distance_source": "OneMap",
+        "distance_source": ", ".join(sorted(sources)),
         "distance_precision_km": distance_data.get("distance_rounding_km", 0.5),
         "cost_per_km_enabled": enriched > 0,
         "note": (
@@ -448,6 +472,9 @@ def build(
                 key, origin, destination, len(rows), trusted_route_keys):
             route = _build_route(rows, origin, destination)
             route.update(key=key, stops=list(stops), journey_type=kind)
+            estimate = commute_distance(stops, rows)
+            if estimate:
+                route["distance"] = estimate
             routes.append(route)
     routes.sort(key=lambda route: (-int(route["overall"]["count"]), route["key"]))
 
