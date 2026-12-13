@@ -7,8 +7,9 @@ import re
 from pathlib import Path
 
 # Explicit public place allowlist. Private matching fragments remain local-only.
-SAFE_LOCATIONS = {
-    "HOME", "OFFICE", "V_PLACE", "COMPASSVALE", "WEST COAST PLAZA", "VIVOCITY",
+PRIVATE_ALIASES = {"HOME", "OFFICE", "OFFICE_2", "V_PLACE", "COMPASSVALE"}
+SAFE_LOCATIONS = PRIVATE_ALIASES | {
+    "WEST COAST PLAZA", "VIVOCITY",
     "CAUSEWAY POINT", "JEM", "ION ORCHARD", "MUSTAFA CENTRE", "PAN PACIFIC ORCHARD",
     "CHANGI AIRPORT", "MARINA BAY SANDS", "THE STAR VISTA", "CLEMENTI MALL",
     "MADRAS NEW WOODLANDS", "RENDEZVOUS RESTAURANT", "GAYATHRI LITTLE INDIA",
@@ -78,13 +79,13 @@ def _matches_private_alias(
         )
 
         exact_values = rule.get("equals", []) or []
-        if alias.upper() in {"HOME", "OFFICE", "V_PLACE", "COMPASSVALE"} and any(
+        if alias.upper() in PRIVATE_ALIASES and any(
             _clean(value).upper() == upper for value in exact_values if _clean(value)
         ):
             return alias.upper()
 
         if (
-            alias.upper() in {"HOME", "OFFICE", "V_PLACE", "COMPASSVALE"}
+            alias.upper() in PRIVATE_ALIASES
             and
             any(
                 str(fragment).strip().upper() in upper
@@ -104,8 +105,8 @@ def normalize_location(
     """
     Convert raw Grab/Gojek location names into consistent public-safe labels.
 
-    Private aliases are checked first. Legacy readable workplace labels are
-    consolidated into OFFICE. Existing PRIVATE_xxxxxx hashes remain private
+    Private aliases are checked first. Workplace labels are kept separate
+    when the local rules distinguish sites. Existing hashes remain private
     because their original addresses cannot be reconstructed from the hash.
     """
     value = _clean(
@@ -130,14 +131,6 @@ def normalize_location(
 
     if upper == "PRIVATE_PLACE_1":
         return "COMPASSVALE"
-
-    if upper in {
-        "HOME",
-        "OFFICE",
-        "V_PLACE",
-        "COMPASSVALE",
-    }:
-        return upper
 
     # Generic legacy work cleanup without publishing a private workplace address.
     # Workplace text must match an explicit private rule; substring matching can
