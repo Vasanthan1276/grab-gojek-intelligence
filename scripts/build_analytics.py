@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from copy import deepcopy
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from typing import Any, Iterable
 
 import numpy as np
@@ -346,10 +347,84 @@ def apply_distance_metrics(analytics: dict[str, Any], distance_data: dict[str, A
     return enriched
 
 
+def _ride_windows(rides):
+    """Compare the same days in the last eight calendar months of SGD rides."""
+    if not rides:
+        return None
+    try:
+        dated = [(date.fromisoformat(r["date"]), r) for r in rides]
+    except (KeyError, TypeError, ValueError):
+        return None
+    latest = max(d for d, _ in dated)
+    periods, remainder = defaultdict(list), Counter()
+    for d, row in dated:
+        if (latest.year - d.year) * 12 + latest.month - d.month >= 8:
+            continue
+        month = d.isoformat()[:7]
+        if d.day <= latest.day:
+            periods[month].append(Decimal(str(row["amount"])))
+        else:
+            remainder[month] += 1
+    # Subtracting a published window from full-month totals must not expose
+    # the fares of just one to four remaining rides.
+    safe = [
+        {"month": month, "count": len(amounts), "total_spend": float(round(sum(amounts), 2))}
+        for month, amounts in sorted(periods.items())
+        if len(amounts) >= MIN_PUBLIC_SAMPLE and not 0 < remainder[month] < MIN_PUBLIC_SAMPLE
+    ]
+    if not safe or safe[-1]["month"] != latest.isoformat()[:7]:
+        return None
+    return {"through_day": latest.day, "through_date": latest.isoformat(), "periods": safe}
+
+
+def _ride_batch(rides, details):
+    """Accept a reviewed private receipt CSV only when it matches a complete recent window."""
+    if not details or len(details) < MIN_PUBLIC_SAMPLE or not rides:
+        return None
+    fees = ("Platform or partner fee SGD", "Driver fee SGD", "Payment transaction fee SGD",
+            "Ride Cover SGD", "Fuel surcharge SGD")
+    try:
+        start = min(date.fromisoformat(r["Date SGT"]) for r in details).isoformat()
+        end = max(date.fromisoformat(r["date"]) for r in rides).isoformat()
+        if start[:7] != end[:7]:
+            return None
+        recent = [r for r in rides if r["date"] >= start]
+        earlier = sum(r["date"][:7] == end[:7] and r["date"] < start for r in rides)
+        if len(recent) != len(details) or 0 < earlier < MIN_PUBLIC_SAMPLE:
+            return None
+        by_code = {r["booking_code"]: r for r in recent}
+        if len(by_code) != len(details):
+            return None
+        totals = Counter()
+        for row in details:
+            ride = by_code.pop(row["Booking code"])
+            if (not ride["booking_code"] or ride.get("booked_destination")
+                    or not any(s.get("kind") == "email_receipt" for s in ride.get("source_references", []))
+                    or (ride["provider"], ride["service"], ride["date"], ride["time"]) !=
+                       (row["Provider"], row["Service"], row["Date SGT"], row["Pickup SGT"])):
+                return None
+            if not all(valid_amount(row[field]) for field in (
+                    *fees, "Base fare SGD", "Discount to subtract SGD", "Receipt km", "Receipt minutes")):
+                return None
+            km, minutes = Decimal(row["Receipt km"]), int(row["Receipt minutes"])
+            base, fee = Decimal(row["Base fare SGD"]), sum(Decimal(row[f]) for f in fees)
+            discount, paid = Decimal(row["Discount to subtract SGD"]), Decimal(row["Paid SGD"])
+            if (km <= 0 or minutes <= 0 or km != Decimal(str(ride["receipt_distance_km"]))
+                    or paid != Decimal(str(ride["amount"])) or base + fee - discount != paid):
+                return None
+            totals.update(km=km, base=base, fees=fee, discounts=discount, total_spend=paid, minutes=minutes)
+        return {"count": len(details), "start": start, "end": end,
+                **{k: float(round(v, 2)) if k != "minutes" else v for k, v in totals.items()}}
+    except (ArithmeticError, KeyError, TypeError, ValueError):
+        return None
+
+
 def build(
     transactions: list[dict[str, Any]],
     trusted_route_keys: set[str] | None = None,
     distance_data: dict[str, Any] | None = None,
+    *,
+    ride_details: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     trusted_route_keys = set(trusted_route_keys or set())
     if any(not valid_amount(row.get("amount")) for row in transactions):
@@ -565,6 +640,10 @@ def build(
         },
     }
 
+    if windows := _ride_windows(rides):
+        analytics["ride_windows"] = windows
+    if batch := _ride_batch(rides, ride_details):
+        analytics["ride_batch"] = batch
     apply_distance_metrics(analytics, distance_data)
     return public_analytics(analytics)
 
