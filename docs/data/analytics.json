@@ -5276,5 +5276,62 @@
   "history_reconciliation": {
     "status": "reviewed_legacy_difference",
     "reviewed_on": "2026-11-14"
+  },
+  "ride_windows": {
+    "through_day": 17,
+    "through_date": "2026-12-17",
+    "periods": [
+      {
+        "month": "2026-05",
+        "count": 20,
+        "total_spend": 478.93
+      },
+      {
+        "month": "2026-06",
+        "count": 22,
+        "total_spend": 513.7
+      },
+      {
+        "month": "2026-07",
+        "count": 28,
+        "total_spend": 647.55
+      },
+      {
+        "month": "2026-08",
+        "count": 18,
+        "total_spend": 470.44
+      },
+      {
+        "month": "2026-09",
+        "count": 21,
+        "total_spend": 465.83
+      },
+      {
+        "month": "2026-10",
+        "count": 11,
+        "total_spend": 252.11
+      },
+      {
+        "month": "2026-11",
+        "count": 12,
+        "total_spend": 287.81
+      },
+      {
+        "month": "2026-12",
+        "count": 25,
+        "total_spend": 510.09
+      }
+    ]
+  },
+  "ride_batch": {
+    "count": 6,
+    "start": "2026-12-15",
+    "end": "2026-12-17",
+    "km": 82.92,
+    "base": 117.3,
+    "fees": 17.6,
+    "discounts": 8.5,
+    "total_spend": 126.4,
+    "minutes": 158
   }
 }
