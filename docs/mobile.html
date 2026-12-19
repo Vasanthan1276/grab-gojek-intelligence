@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en-SG">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#073e3c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Mobile fare check · Grab &amp; Gojek</title>
+  <style>
+    :root{--ink:#112f33;--muted:#4f696a;--teal:#006753;--line:#d1e2db}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;background:#f2f6f3;color:var(--ink);font:16px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    main{max-width:630px;margin:auto;padding:20px clamp(12px,4vw,24px) 40px}
+    h1,h2,h3,p{margin:0}
+    h1{font-size:clamp(24px,6vw,32px);line-height:1.1;letter-spacing:-.8px}
+    h2{font-size:18px;letter-spacing:-.4px}
+    h3{font-size:14px}
+    a{color:var(--teal)}
+    small,.hint,details p,footer,#location,#storage-status{font-size:13px;color:var(--muted)}
+    .line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .brand{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;font-weight:750;color:var(--teal);margin-bottom:5px}
+    #clock{font-size:14px;font-weight:650;line-height:1.35;padding:7px 12px;background:#dfeee6;border-radius:11px;color:#124e43}
+    #clock small{display:block;font-weight:550;font-size:11px;color:inherit}
+    button,select,input{font:inherit;min-height:46px;border-radius:10px;padding:9px 12px;max-width:100%}
+    button,summary{font-weight:650;cursor:pointer;touch-action:manipulation}
+    button{border:0;background:var(--teal);color:white;font-size:14px}
+    button:disabled{opacity:.55;cursor:default}
+    :is(a,button,summary,select,input):focus-visible{outline:3px solid #d78924;outline-offset:2px}
+    select,input{border:1px solid #b7d0c7;background:white;font-size:16px;color:var(--ink);width:100%;min-width:0}
+    label{display:block;font-size:13px;font-weight:650}
+    select{display:block;margin-top:5px}
+    #itinerary{background:#073e3c;color:white;border-radius:18px;padding:16px;margin:16px 0 12px}
+    #itinerary label{color:#ddfaeb}
+    #itinerary select{font-weight:570}
+    #itinerary label+label{margin-top:12px}
+    #itinerary .line{flex-wrap:nowrap}
+    #locate{background:#ddfaeb;color:#074738;align-self:end;display:flex;align-items:center;justify-content:center;min-width:48px;padding:0 13px;gap:7px}
+    #locate svg{width:20px;height:20px}
+    #location{color:#d5e8e1;font-size:12px;margin-top:8px}
+    #shortcuts{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+    #shortcuts button{flex:1;background:#155551;color:white;border:1px solid #72a89a;min-height:44px}
+    #from-label{flex:1;min-width:0}
+    #setup{margin:0 0 14px;border-bottom:1px solid var(--line);padding-bottom:4px}
+    summary{font-size:14px;color:var(--teal);padding:11px 2px;min-height:44px}
+    details p{margin:6px 0 12px}
+    #save,#forget{margin-bottom:8px}
+    #forget{background:#e1ebe6;color:#194b46}
+    .intro{padding:18px;border:1px dashed #abc4bc;border-radius:14px;text-align:center}
+    .intro p{margin:7px auto 0;max-width:34ch}
+    #results{margin:12px 0}
+    #route-note{margin:4px 0 12px}
+    article{border:1px solid var(--line);border-radius:15px;padding:14px 16px;background:#fff;margin:10px 0}
+    .service{display:flex;align-items:center;gap:7px}
+    .service:before{content:"";width:9px;height:9px;border-radius:50%;background:#078363}
+    .gojek .service:before{background:#415ca4}
+    .amount{font-weight:680;letter-spacing:-.5px;font-size:clamp(21px,5vw,25px);margin:4px 0}
+    .tag{font-size:12px;font-weight:580;color:#174e42;background:#e5f4eb;border-radius:8px;padding:4px 8px}
+    .date{font-size:12px;color:var(--muted);margin:2px 0 6px}
+    .quote{display:flex;align-items:center;gap:10px;border-top:1px solid #e3ece8;padding-top:10px;margin-top:10px}
+    .quote input{width:105px;flex-shrink:0;min-height:44px}
+    output{display:block;font-size:13px;color:var(--teal);font-weight:610;margin-top:6px}
+    output[data-high]{color:#944000}
+    output:empty{display:none}
+    #history-note{margin-bottom:10px}
+    footer{border-top:1px solid var(--line);margin-top:20px;padding-top:14px}
+    footer a{display:inline-block;padding:12px 0}
+    @media(max-width:370px){#locate{gap:4px;padding:0 7px;font-size:12px}#clock{padding:6px 8px;font-size:13px}#itinerary{padding:13px}article{padding:13px}}
+  </style>
+  <link rel="stylesheet" href="views.css">
+</head>
+<body>
+<nav class="ride-views" aria-label="Dashboard views">
+  <div>
+    <a href="index.html" title="Compare routes, services and quotes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Dashboard</a>
+    <a href="insights.html" title="Explore spending and commute trends"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M6 16v-5m6 5V4m6 12V8"/></svg>Insights</a>
+    <a href="mobile.html" aria-current="page" title="Use your location for a quick fare check"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="3"/><path d="M11 18.5h2"/></svg>Mobile</a>
+    <a href="old-dashboard.html" title="Old Dashboard with Fare Checker, Food and Ask My Data"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M10 10v10"/></svg>Classic</a>
+  </div>
+</nav>
+<main>
+  <div class="line">
+    <div><p class="brand">Grab &amp; Gojek</p><h1>Quick fare check</h1></div>
+    <div id="clock"><span id="sgt">SGT</span><small>Singapore time</small></div>
+  </div>
+  <div id="itinerary">
+    <div class="line">
+      <label id="from-label">From<select id="from" autocomplete="off" disabled><option value="">Choose a start</option></select></label>
+      <button type="button" id="locate" aria-label="Use my current location" disabled>
+        <svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>
+        <span class="locate-text">Locate</span>
+      </button>
+    </div>
+    <p id="location" role="status">Loading routes…</p>
+    <label style="margin-top:12px">To<select id="to" autocomplete="off" disabled><option value="">Choose destination</option></select></label>
+    <div id="shortcuts" role="group" aria-label="Frequent destinations" hidden></div>
+    <label id="variant" hidden>Journey and stops<select id="journey" autocomplete="off"></select></label>
+  </div>
+  <details id="setup">
+    <summary>Remember this place on this device</summary>
+    <p>While here, choose your starting place above and tap “Save this place”. Next time, Mobile can fill it in automatically. A new point replaces the previous one for that place.</p>
+    <p>Saving is optional. Your browser stores coordinates for the Dashboard and Mobile views. Other pages on this site’s origin may also access them. The dashboard never uploads these points or your quotes.</p>
+    <button id="save" disabled>Save this place</button>
+    <button id="forget" disabled>Forget saved places</button>
+    <p id="storage-status" role="status"></p>
+  </details>
+  <p id="history-note" class="hint"></p>
+  <div id="empty" class="intro"><h2>Choose your destination</h2><p class="hint">You’ll see typical fares for this direction as soon as you select your trip.</p></div>
+  <section id="results" hidden aria-labelledby="route">
+    <h2 id="route" tabindex="-1"></h2>
+    <p id="route-note" class="hint"></p>
+    <div id="cards"></div>
+    <p class="hint" id="coverage" role="status"></p>
+  </section>
+  <footer>
+    <details><summary>How location and fares work</summary>
+      <p>Mobile asks for one location reading when opened. It matches saved places on this device within 250 metres, allowing for GPS uncertainty. If the reading is unclear or permission is off, select your starting place manually. Tap the location button to try again.</p>
+      <p>Each range covers the middle 50% of at least five historical SGD fares. We look for the same hour across days, then the same weekday across hours, then all times. Each card shows its own match. Past rides can differ in stops, fees and promotions.</p>
+      <p>Only directions with enough history appear. Office and Office 2 are separate where identifiable. Some older trips may mix the two. Ranges are based on completed rides. Check both apps for current prices.</p>
+      <p id="caveat"></p>
+    </details>
+    <a href="index.html#compare-title">Open the full fare comparison →</a>
+  </footer>
+</main>
+<script src="location.js"></script>
+<script src="evidence.js"></script>
+<script src="mobile.js"></script>
+</body>
+</html>
