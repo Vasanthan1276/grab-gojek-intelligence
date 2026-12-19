@@ -1,0 +1,50 @@
+/* Dashboard navigation is independent of the classic page's internal tabs. */
+.ride-views {
+  --view-ink: #405d5c;
+  --view-edge: #d9e5df;
+  --view-surface: #fff;
+  --view-over: #e8f5ed;
+  --view-active: #075f52;
+  --view-label: #fff;
+  background: var(--view-surface);
+  border-bottom: 1px solid var(--view-edge);
+  padding: 7px 8px;
+  font: 650 14px/1.2 system-ui, sans-serif;
+}
+.ride-views.classic-view {
+  --view-ink: #cee0f3;
+  --view-edge: #263c56;
+  --view-surface: #0d1a2b;
+  --view-over: #1b3048;
+  --view-active: #66e0b4;
+  --view-label: #06292c;
+}
+.ride-views > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 720px;
+  margin: auto;
+  gap: 4px;
+}
+.ride-views a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 2px;
+  min-height: 44px;
+  border-radius: 10px;
+  text-align: center;
+  color: var(--view-ink);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+.ride-views a:hover {background: var(--view-over)}
+.ride-views a[aria-current] {background: var(--view-active);color: var(--view-label)}
+.ride-views a:focus-visible {outline: 3px solid #cb791b;outline-offset: 1px}
+.ride-views svg {width: 19px;height: 19px;stroke: currentColor;stroke-width: 1.8;fill: none;stroke-linejoin: round;stroke-linecap: round}
+@media(max-width: 540px){
+  .ride-views {padding: 5px 4px;font-size: clamp(11px,3vw,13px)}
+  .ride-views > div {gap: 2px}
+  .ride-views a {flex-direction: column;gap: 3px;min-height: 49px;overflow-wrap: anywhere}
+}
